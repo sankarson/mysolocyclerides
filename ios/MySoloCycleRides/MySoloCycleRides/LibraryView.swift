@@ -45,11 +45,13 @@ private struct BookCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            AsyncImage(url: book.coverURL) { phase in
-                switch phase {
-                case .success(let image): image.resizable().scaledToFit()
-                case .failure: Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary)
-                default: ProgressView()
+            RemoteImage(url: book.coverURL) { image, isStruggling in
+                if let image {
+                    image.resizable().scaledToFit()
+                } else if isStruggling {
+                    Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary)
+                } else {
+                    ProgressView()
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 160)

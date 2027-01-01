@@ -153,18 +153,51 @@ header p {
     object-fit: contain;
 }
 
-/* --- Missing Image Fallback --- */
-.swiper-slide.image-missing .main-image,
-.swiper-slide.image-missing .thumb-image {
-    visibility: hidden;
+/* --- Page Loading States --- */
+/* photobook.js shows the thumbnail as the slide's background until the page arrives */
+.main-viewer .swiper-slide {
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
 }
 
-.swiper-slide.image-missing::before {
-    content: "Image unavailable";
+.main-viewer .swiper-slide.is-loading::after {
+    content: "";
     position: absolute;
-    color: #999;
+    top: calc(50% - 18px);
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 36px;
+    box-sizing: border-box;
+    border: 3px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.6));
+    opacity: 0;
+    /* Delayed, so pages that load quickly never flash a spinner */
+    animation: page-spin 0.9s linear infinite, page-spinner-in 0.2s 0.4s forwards;
+}
+
+.main-viewer .swiper-slide.is-retrying::before {
+    content: "Slow connection, still trying…";
+    position: absolute;
+    top: calc(50% + 30px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 12px;
+    border-radius: 9999px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
     font-size: 13px;
-    text-align: center;
+    white-space: nowrap;
+}
+
+@keyframes page-spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes page-spinner-in {
+    to { opacity: 1; }
 }
 
 /* --- Invisible Navigation Hotspots --- */

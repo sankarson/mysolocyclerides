@@ -1,0 +1,9 @@
+# Photos rarely change: let browsers and the apps reuse them for a day without
+# asking again, then refresh in the background. Everything else keeps
+# Cloudflare's default (revalidate on every request).
+/:book/webp/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/:book/thumbnails/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/webp/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
