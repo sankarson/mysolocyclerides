@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Full-screen page viewer: swipe or press left/right on the Siri Remote to turn pages.
 struct PhotobookView: View {
+    static let pageWidth = 2400
+
     let book: Book
     @State private var page = 0
     @State private var labelVisible = true
@@ -11,12 +13,8 @@ struct PhotobookView: View {
         ZStack(alignment: .bottom) {
             Color.black.ignoresSafeArea()
 
-            AsyncImage(url: book.pageURL(page, width: 2400)) { phase in
-                switch phase {
-                case .success(let image): image.resizable().scaledToFit()
-                case .failure: Label("Couldn't load page", systemImage: "wifi.slash").foregroundStyle(.secondary)
-                default: ProgressView()
-                }
+            PageImage(book: book, page: page, width: Self.pageWidth) { image in
+                image.resizable().scaledToFit()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .ignoresSafeArea()
@@ -42,7 +40,7 @@ struct PhotobookView: View {
             }
         }
         .onPlayPauseCommand { withAnimation { labelVisible.toggle() } }
-        .task(id: page) { await prefetch(around: page) }
+        .task(id: page) { await book.load(around: page, width: Self.pageWidth) }
     }
 
     private func turn(_ delta: Int) {
@@ -57,13 +55,6 @@ struct PhotobookView: View {
         Task {
             try? await Task.sleep(for: .seconds(2.5))
             withAnimation { labelVisible = false }
-        }
-    }
-
-    /// Warm the URL cache for neighbouring pages so turning is instant.
-    private func prefetch(around index: Int) async {
-        for i in [index + 1, index - 1, index + 2] where (0..<book.pageCount).contains(i) {
-            _ = try? await URLSession.shared.data(from: book.pageURL(i, width: 2400))
         }
     }
 }

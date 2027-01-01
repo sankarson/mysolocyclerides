@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct PhotobookView: View {
+    static let pageWidth = 1600
+
     let book: Book
     @State private var page = 0
     @State private var position: Int? = 0
@@ -21,7 +23,7 @@ struct PhotobookView: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(0..<book.pageCount, id: \.self) { index in
-                        PageView(url: book.pageURL(index)) {
+                        PageView(book: book, page: index) {
                             if verticalSizeClass == .compact {
                                 withAnimation { chromeShown.toggle() }
                             }
@@ -45,6 +47,7 @@ struct PhotobookView: View {
             }
             }
         }
+        .task(id: page) { await book.load(around: page, width: Self.pageWidth) }
         .navigationTitle(book.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(immersive ? .hidden : .automatic, for: .navigationBar)
@@ -65,40 +68,33 @@ struct PhotobookView: View {
 }
 
 private struct PageView: View {
-    let url: URL
+    let book: Book
+    let page: Int
     var onTap: () -> Void = {}
     @State private var scale: CGFloat = 1
     @State private var baseScale: CGFloat = 1
 
     var body: some View {
         GeometryReader { geo in
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let image):
-                    // Fit the whole page to the available space (re-evaluated on rotation),
-                    // then scale the frame up when zoomed so the ScrollView can pan it.
-                    ScrollView([.horizontal, .vertical], showsIndicators: false) {
-                        image.resizable().scaledToFit()
-                            .frame(width: geo.size.width * scale, height: geo.size.height * scale)
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .gesture(
-                        MagnifyGesture()
-                            .onChanged { scale = min(max(baseScale * $0.magnification, 1), 4) }
-                            .onEnded { _ in baseScale = scale }
-                    )
-                    .onTapGesture(count: 2) {
-                        withAnimation { scale = scale > 1 ? 1 : 2.5; baseScale = scale }
-                    }
-                    .onTapGesture(perform: onTap)
-                case .failure:
-                    Label("Couldn't load page", systemImage: "wifi.slash")
-                        .foregroundStyle(.secondary)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                default:
-                    ProgressView().frame(width: geo.size.width, height: geo.size.height)
+            PageImage(book: book, page: page, width: PhotobookView.pageWidth) { image in
+                // Fit the whole page to the available space (re-evaluated on rotation),
+                // then scale the frame up when zoomed so the ScrollView can pan it.
+                ScrollView([.horizontal, .vertical], showsIndicators: false) {
+                    image.resizable().scaledToFit()
+                        .frame(width: geo.size.width * scale, height: geo.size.height * scale)
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .gesture(
+                    MagnifyGesture()
+                        .onChanged { scale = min(max(baseScale * $0.magnification, 1), 4) }
+                        .onEnded { _ in baseScale = scale }
+                )
+                .onTapGesture(count: 2) {
+                    withAnimation { scale = scale > 1 ? 1 : 2.5; baseScale = scale }
+                }
+                .onTapGesture(perform: onTap)
             }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
     }
 }
@@ -114,10 +110,12 @@ private struct ThumbnailStrip: View {
                     ForEach(0..<book.pageCount, id: \.self) { index in
                         Button { withAnimation { page = index } } label: {
                             VStack(spacing: 2) {
-                                AsyncImage(url: book.thumbnailURL(index)) { image in
-                                    image.resizable().scaledToFit()
-                                } placeholder: {
-                                    Color.gray.opacity(0.2)
+                                RemoteImage(url: book.thumbnailURL(index)) { image, _ in
+                                    if let image {
+                                        image.resizable().scaledToFit()
+                                    } else {
+                                        Color.gray.opacity(0.2)
+                                    }
                                 }
                                 .frame(width: 84, height: 56)
                                 .overlay(RoundedRectangle(cornerRadius: 3)
